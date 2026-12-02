@@ -16,14 +16,15 @@ export class WslCmdRunner {
   }
 
   // 交互式配置 WSL 用户（用户名、密码、确认密码）
-  async setupWslUser(command, username, password) {
+  async setupWslUser(command, username, password, env=null) {
     // 监听输出并匹配提示
     return new Promise((resolve, reject) => {
-      devConsole('🚀 启动 WSL 安装:', 'wsl', command.join(' '))
+      devConsole(`🚀 启动 WSL 安装: wsl ${command.join(' ')}, ${username}, ${password}, ${env}`, this.debug)
 
       const wslProcess = spawn('wsl', command, {
         stdio: ['pipe', 'pipe', 'pipe'],
-        shell: false
+        shell: false,
+        env: env
       })
 
       // 设置编码
@@ -98,8 +99,8 @@ export class WslCmdRunner {
       wslProcess.stderr.on('data', (data) => processOutput(data, 'STDERR'))
 
       wslProcess.on('close', (code) => {
-        devConsole(`\n📊 WSL 进程结束，退出码: ${code}`, this.debug)
-        devConsole('📋 完整输出记录:', this.debug)
+        devConsole(`WSL process finish，exit code: ${code}`, this.debug)
+        devConsole('output:', this.debug)
         console.log(allOutput)
 
         if (confirmPasswordSent || code === 0) {

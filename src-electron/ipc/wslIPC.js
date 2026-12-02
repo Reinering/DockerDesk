@@ -5,7 +5,7 @@ import {
   wslInstallSubSystem, installWSL, startSubSystem, stopSubSystem, restartSubSystem,
   unregisterSubSystem, exportSubSystem, moveSubSystem, getDistributionList, dockerLogin, startBGSubSystem,
   readPodmanConf, checkSubSystem,
-  getWSLSettings, setWSLSettings, getWSLLaunch, setWSLLaunch, getSubSystemState
+  getWSLSettings, setWSLSettings, getWSLLaunch, setWSLLaunch, getSubSystemState, setProxy, getProxy
 } from 'app/src-electron/actions/wsl.js'
 
 
@@ -414,6 +414,30 @@ export function registerWSLIpcHandlers(win) {
   ipcMain.handle('setWSLLaunch', async (event, data) => {
     try {
       return setWSLLaunch(data)
+    } catch (error) {
+      return { success: false, error: error }
+    }
+  })
+
+  ipcMain.handle('getProxy', async (event, data) => {
+    try {
+      return await getProxy(data).then((result) => {
+        return { success: true, data: result }
+      }, (result) => {
+        return { success: false, error: result }
+      })
+    } catch (error) {
+      return { success: false, error: error }
+    }
+  })
+
+  ipcMain.handle('setProxy', async (event, data) => {
+    try {
+      return setProxy(data).then((result) => {
+        return { success: true, data: result }
+      }, (result) => {
+        return { success: false, error: result }
+      })
     } catch (error) {
       return { success: false, error: error }
     }

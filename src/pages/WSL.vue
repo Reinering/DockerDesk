@@ -325,7 +325,7 @@
     </div>
   </q-page>
 
-  <ProxySettingDialog v-model="showProxySettingsDialog" />
+  <ProxySettingDialog v-if="showProxySettingsDialog" v-model="showProxySettingsDialog" :onClose="() => showProxySettingsDialog = false" />
 </template>
 
 <script setup>
@@ -690,6 +690,7 @@ const onCreate = () => {
   const _newL = JSON.parse(JSON.stringify(newWSL))
   _newL["installDir"] = wslCustomDir.value
 
+
   window.wslTerminal.installWSL(JSON.stringify(_newL)).then((result) => {
     if (result.success) {
       notify.value({
@@ -779,6 +780,7 @@ const init = () => {
       })
     }
   })
+
 }
 
 const checkScreenHeightSize = () => {

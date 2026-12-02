@@ -632,6 +632,14 @@ contextBridge.exposeInMainWorld("wslTerminal", {
 
   setWSLLaunch (data) {
     return ipcRenderer.invoke('setWSLLaunch', data)
+  },
+
+  getProxy () {
+    return ipcRenderer.invoke('getProxy')
+  },
+
+  setProxy (data) {
+    return ipcRenderer.invoke('setProxy', data)
   }
 
 })

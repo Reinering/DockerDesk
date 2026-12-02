@@ -99,7 +99,7 @@ export function isLocalExist(localPath) {
   })
 }
 
-export function   devConsole (text, debug=isDev) {
+export function devConsole (text, debug=isDev) {
   if (debug) {
     console.log(text)
   }

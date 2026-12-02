@@ -1,4 +1,4 @@
-import { cmd, cmd1, cmdAdmin,  CmdRunner, modifyIniConfig, } from 'app/src-electron/common/utils.js'
+import { cmd, cmd1, cmdAdmin,  CmdRunner, modifyIniConfig, isEmptyObj } from 'app/src-electron/common/utils.js'
 import { WslCmdRunner } from 'app/src-electron/common/wsl.js'
 import { parseWSLListVersion } from 'app/src/utils/wsl.js'
 import { nodes } from '../actions/nodes.js'
@@ -104,7 +104,7 @@ export async function installWSL (win, data) {
         password = data.password
       }
 
-      return await cmdRunner.setupWslUser(command, username, password)
+      return await cmdRunner.setupWslUser(command, username, password,)
     } catch (error) {
       return new Promise((resolve, reject) => {
         reject(error)
@@ -266,7 +266,6 @@ export async function execSubSystem (command) {
 export async function execSSubSystem (commands) {
   let result
   for (const command of commands) {
-    console.log(command)
     result = await cmd(`wsl ${command.join(' ')}`, 'utf8')
   }
 
@@ -438,3 +437,23 @@ export function setWSLLaunch (data) {
   })
 }
 
+export async function getProxy() {
+  let command = 'netsh winhttp show proxy'
+
+  return await cmd(command, )
+}
+
+
+export async function setProxy(data) {
+  let command = ''
+
+  if (data.mode === "disable") {
+    command = "netsh winhttp reset proxy"
+  } else if (data.mode === "system") {
+    command = "netsh winhttp import proxy source=ie"
+  } else if (data.mode === "manual") {
+    command = `netsh winhttp set proxy proxy-server="${data.proxy}"`
+  }
+
+  return await cmd(command, 'utf16le')
+}
