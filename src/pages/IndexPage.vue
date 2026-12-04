@@ -77,13 +77,15 @@ const getDisplaySettings = () => {
       if (Object.prototype.hasOwnProperty.call(data, "isShowSearchBar")) {
         displaySettings.isShowSearchBar = data.isShowSearchBar
       }
+
+      shortcutsListRef.value.updateHeight(displaySettings, window.innerHeight)
     }
   })
 }
 
 const init = () => {
 
-  shortcutsListRef.value.updateHeight(displaySettings, window.innerHeight)
+
 }
 
 const checkScreenHeightSize = () => {
