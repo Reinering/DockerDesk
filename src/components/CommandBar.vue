@@ -239,6 +239,11 @@ const getPreCmds = () => {
       Object.keys(data).forEach(key => {
         cmds[key] = data[key]
       })
+
+      if (Object.keys(cmds).indexOf('Default') === -1) {
+        cmds['Default'] = []
+      }
+      option.value = 'Default'
     }
   })
 }

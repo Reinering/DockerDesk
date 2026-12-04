@@ -5,7 +5,7 @@ export const preCmds = {
   getPreCmds: async () => {
     return db('pre_cmds')
       .where('delete_flags', '=', '0')
-      .select('*').then(
+      .select('*').orderByRaw('"group" COLLATE NOCASE ASC').then(
         rows => {
           return rows
         }).catch(error => {
