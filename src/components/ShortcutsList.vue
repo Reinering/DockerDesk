@@ -773,7 +773,8 @@ onActivated(() => {
 })
 
 onDeactivated(() => {
-
+  isEdit.value = false
+  editBtnHint.value = 'edit'
 })
 
 onUnmounted(() => {
