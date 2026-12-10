@@ -3,73 +3,97 @@ import { shortcuts, delShortcutsById } from '../actions/shortcuts.js'
 import { generateUuid } from 'app/src-electron/common/utils.js'
 
 
+function toShortcutItem(node) {
+  return {
+    id: node.id,
+    containerId: node.container_id,
+    nodeId: node.node_id,
+    websiteName: node.name,
+    website: node.url,
+    iconText: node.label,
+    iconColor: node.color,
+    icon: node.icon,
+    fontSize: node.font_size,
+    prevId: node.prev_id,
+    pageNo: node.page_no
+  }
+}
+
+// 按 prevId 链把同一页的节点排好序。
+// 正常情况下从头节点（prevId === '0'）一路走到尾；
+// 遇到脏数据（孤儿节点、环、多分支）时不会丢数据，未入链的节点按原顺序补在末尾。
+function orderByChain(page) {
+  if (page.length <= 1) {
+    return page.slice()
+  }
+
+  const byPrevId = new Map()
+  for (const node of page) {
+    const key = String(node.prevId)
+    if (!byPrevId.has(key)) {
+      byPrevId.set(key, [])
+    }
+    byPrevId.get(key).push(node)
+  }
+
+  const ordered = []
+  const used = new Set()
+  let prevId = '0'
+
+  while (true) {
+    const candidates = byPrevId.get(prevId)
+    const node = candidates && candidates.find(item => ! used.has(item))
+    if (! node) {
+      break
+    }
+
+    used.add(node)
+    ordered.push(node)
+    prevId = String(node.id)
+  }
+
+  if (ordered.length !== page.length) {
+    console.warn(`短链接排序: 页面中有 ${page.length - ordered.length} 个节点不在 prevId 链上，已按原始顺序补在末尾`)
+    for (const node of page) {
+      if (! used.has(node)) {
+        ordered.push(node)
+      }
+    }
+  }
+
+  return ordered
+}
+
+// 按 page_no 分组、排序，返回以 page_no 为下标的数组（保持原有返回结构）
+function groupShortcutsByPage(rows) {
+  const pagesMap = new Map()
+  for (const node of rows) {
+    const p = node.page_no
+    if (!pagesMap.has(p)) {
+      pagesMap.set(p, [])
+    }
+    pagesMap.get(p).push(toShortcutItem(node))
+  }
+
+  const finalData = []
+  for (const p of [...pagesMap.keys()].sort((a, b) => a - b)) {
+    finalData[p] = orderByChain(pagesMap.get(p))
+  }
+
+  return finalData
+}
+
+
 export function registerShortcutsIpcHandlers(win) {
 
   ipcMain.handle('getShortcutss', async (event) => {
     try {
-      return shortcuts.getShortcutss()
-        .then((result) => {
-          if (!Array.isArray(result)) {
-            return result
-          }
+      const result = await shortcuts.getShortcutss()
+      if (!Array.isArray(result)) {
+        return result
+      }
 
-          const pagesMap = {}
-
-          result.forEach(node => {
-            const p = node.page_no
-            if (!pagesMap[p]) {
-              pagesMap[p] = []
-            }
-
-            const item = {
-              id: node.id,
-              containerId: node.container_id,
-              nodeId: node.node_id,
-              websiteName: node.name,
-              website: node.url,
-              iconText: node.label,
-              iconColor: node.color,
-              icon: node.icon,
-              fontSize: node.font_size,
-              prevId: node.prev_id,
-              pageNo: node.page_no
-            }
-
-            pagesMap[p].push(item)
-          })
-
-          const finalData = []
-
-          Object.keys(pagesMap).forEach(p => {
-            const orderedPage = []
-            const page = pagesMap[p]
-
-            let currentPrevId = '0'
-            while (true) {
-              let check = false
-
-              for (const node of page) {
-                if ((currentPrevId === '0' && node.prevId === '0') || node.prevId === currentPrevId) {
-                  orderedPage.push(node)
-                  currentPrevId = node.id
-                  check = true
-                  break
-                }
-              }
-
-              if (! check) {
-                if (orderedPage.length !== page.length) {
-                  console.log("Some nodes are not covered by the chain.")
-                }
-                break
-              }
-            }
-
-            finalData[p] = orderedPage
-          })
-
-          return { success: true, data: finalData }
-        })
+      return { success: true, data: groupShortcutsByPage(result) }
     } catch (error) {
       return { success: false, error: error.message }
     }
@@ -86,6 +110,7 @@ export function registerShortcutsIpcHandlers(win) {
         url: res.website,
         label: res.iconText,
         color: res.iconColor,
+        icon: res.icon,
         font_size: res.fontSize,
         prev_id: res.prevId,
         create_time: Date.now(),
@@ -200,71 +225,16 @@ export function registerShortcutsIpcHandlers(win) {
 
   ipcMain.handle('getLastShortcutsByPage', async (event, data) => {
     try {
-      return shortcuts.getLastShortcutsByPage(data)
-        .then((result) => {
-          if (!Array.isArray(result)) {
-            return result
-          } else if (result.length === 0) {
-            return { success: true, data: '' }
-          }
+      const result = await shortcuts.getLastShortcutsByPage(data)
+      if (!Array.isArray(result)) {
+        return result
+      }
+      if (result.length === 0) {
+        return { success: true, data: '' }
+      }
 
-          const pagesMap = {}
-
-          result.forEach(node => {
-            const p = node.page_no
-            if (!pagesMap[p]) {
-              pagesMap[p] = []
-            }
-
-            const item = {
-              id: node.id,
-              containerId: node.container_id,
-              nodeId: node.node_id,
-              websiteName: node.name,
-              website: node.url,
-              iconText: node.label,
-              iconColor: node.color,
-              icon: node.icon,
-              fontSize: node.font_size,
-              prevId: node.prev_id,
-              pageNo: node.page_no
-            }
-
-            pagesMap[p].push(item)
-          })
-
-          const finalData = []
-
-          Object.keys(pagesMap).forEach(p => {
-            const orderedPage = []
-            const page = pagesMap[p]
-
-            let currentPrevId = '0'
-            while (true) {
-              let check = false
-
-              for (const node of page) {
-                if ((currentPrevId === '0' && node.prevId === '0') || node.prevId === currentPrevId) {
-                  orderedPage.push(node)
-                  currentPrevId = node.id
-                  check = true
-                  break
-                }
-              }
-
-              if (! check) {
-                if (orderedPage.length !== page.length) {
-                  console.log("Some nodes are not covered by the chain.")
-                }
-                break
-              }
-            }
-
-            finalData[p] = orderedPage
-          })
-
-          return { success: true, data: finalData[0][finalData[0].length - 1] }
-        })
+      const ordered = orderByChain(result.map(toShortcutItem))
+      return { success: true, data: ordered[ordered.length - 1] }
     } catch (error) {
       return { success: false, error: error.message }
     }

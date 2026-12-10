@@ -385,22 +385,95 @@ const onDrag = (event) => {
 }
 
 const onChange = (event) => {
-  console.log("onChange")
-  // console.log(event)
-
-  let node
-  if (event.added) {
-    node = JSON.parse(JSON.stringify(event.added.element))
-  } else if (event.moved) {
-    node = JSON.parse(JSON.stringify(event.moved.element))
+  // 跨页拖拽时源列表还会额外触发一次 removed，这里只处理 added / moved，避免重复执行
+  if (!event.added && !event.moved) {
+    return
   }
 
-  updatePrevId(event)
-  updatePageNo(event, node)
+  const movedNode = event.added ? event.added.element : event.moved.element
+  if (!movedNode) {
+    return
+  }
 
-  // if (shortcutsData[shortcutsData.length - 1].length === 0) {
-  //   shortcutsData.splice(shortcutsData.length - 1, 1)
-  // }
+  // 跨页时记录节点原来所在的页
+  const sourcePageNo = event.added ? movedNode.pageNo : slide.value
+
+  // 原页被移空时删除该页，后面的页整体前移一位
+  if (sourcePageNo !== slide.value &&
+      shortcutsData[sourcePageNo] &&
+      shortcutsData[sourcePageNo].length === 0) {
+    shortcutsData.splice(sourcePageNo, 1)
+
+    if (sourcePageNo < slide.value) {
+      slide.value -= 1
+    }
+  }
+
+  const prevUpdates = []
+  const pageUpdates = []
+
+  // 按当前数组顺序重建每一页的 prevId 链，并校正 pageNo
+  shortcutsData.forEach((page, pageNo) => {
+    rebuildPageChain(page, prevUpdates)
+
+    for (const item of page) {
+      if (item.pageNo !== pageNo) {
+        item.pageNo = pageNo
+        pageUpdates.push({ id: item.id, pageNo })
+      }
+    }
+  })
+
+  syncShortcutsOrder(prevUpdates, pageUpdates)
+}
+
+// 按数组顺序重建一页的 prevId 链，只收集真正发生变化的节点
+const rebuildPageChain = (page, updates) => {
+  let prevId = '0'
+
+  for (const item of page) {
+    if (item.prevId !== prevId) {
+      item.prevId = prevId
+      updates.push({ id: item.id, prevId })
+    }
+
+    prevId = item.id
+  }
+}
+
+const syncShortcutsOrder = async (prevUpdates, pageUpdates) => {
+  const tasks = []
+  if (prevUpdates.length > 0) {
+    tasks.push(window.shortcuts.updatesShortcutsById(prevUpdates))
+  }
+  if (pageUpdates.length > 0) {
+    tasks.push(window.shortcuts.updatesShortcutsById(pageUpdates))
+  }
+
+  if (tasks.length === 0) {
+    return
+  }
+
+  try {
+    for (const task of tasks) {
+      const result = await task
+      if (!result || !result.success) {
+        throw new Error(result && result.error ? result.error : '')
+      }
+    }
+
+    $q.notify({
+      type: 'positive',
+      position: clientConfig.quasar.notify.position,
+      message: t('index.updateSuccess')
+    })
+  } catch (error) {
+    $q.notify({
+      type: 'negative',
+      position: clientConfig.quasar.notify.position,
+      message: `${t('index.updateFail')}: ${error && error.message ? error.message : error}`
+    })
+  }
 }
 
 const onRemove = (event) => {
@@ -427,285 +500,6 @@ const checkDrag = async () => {
       }
 
       shortcutsData.splice(shortcutsData.length - 1, 1)
-    }
-  }
-}
-
-const updatePrevId = (event) => {
-  const sqlList = []
-
-  if (event.removed) console.log('从旧页面移除了:', event.removed.element)
-
-  if (event.added) {
-    // console.log('添加到了新页面:', event.added.element)
-    let page
-    const node = JSON.parse(JSON.stringify(event.added.element))
-
-    if (node.pageNo === slide.value) {  // 同页拖拽
-      page = shortcutsData[node.pageNo]
-      const seen = new Set()
-      shortcutsData[node.pageNo] = page.filter(item => {
-        const duplicate = seen.has(item.id)
-        seen.add(item.id)
-        return !duplicate
-      })
-
-      page = shortcutsData[node.pageNo]
-
-      for (let i=0; i < page.length; i++) {
-        if (page[i].id === node.id) {
-          if (i === 0) {
-            page[i].prevId = "0"
-
-            sqlList.push({
-              id: page[i].id,
-              prevId: "0"
-            })
-          } else {
-            page[i].prevId = page[i-1].id
-
-            sqlList.push({
-              id: page[i].id,
-              prevId: page[i-1].id
-            })
-          }
-
-          if (i+1 < page.length) {
-            page[i+1].prevId = node.id
-
-            sqlList.push({
-              id: page[i+1].id,
-              prevId: node.id
-            })
-          }
-
-        } else if (node.prevId === page[i].id) {
-          if (i === 0) {
-            page[i].prevId = "0"
-
-            sqlList.push({
-              id: page[i].id,
-              prevId: "0"
-            })
-          } else {
-            page[i].prevId = page[i-1].id
-
-            sqlList.push({
-              id: page[i].id,
-              prevId: page[i-1].id
-            })
-          }
-        }
-      }
-    } else {  // 不同页拖拽
-      // 目标页面
-      page = shortcutsData[node.pageNo]
-      let seen = new Set()
-      shortcutsData[node.pageNo] = page.filter(item => {
-        const duplicate = seen.has(item.id)
-        seen.add(item.id)
-        return !duplicate
-      })
-
-      page = shortcutsData[slide.value]
-      for (let i=0; i < page.length; i++) {
-        if (page[i].id !== node.id) {
-          continue
-        }
-
-        if (i === 0) {
-          page[i].prevId = "0"
-
-          sqlList.push({
-            id: page[i].id,
-            prevId: "0"
-          })
-        } else {
-          page[i].prevId =page[i-1].id
-
-          sqlList.push({
-            id: page[i].id,
-            prevId: page[i-1].id
-          })
-        }
-
-        if (i !== page.length - 1) {
-          page[i+1].prevId = node.id
-
-          sqlList.push({
-            id: page[i+1].id,
-            prevId: node.id
-          })
-        }
-
-        page[i].pageNo = slide.value
-        sqlList.push({
-          id: page[i].id,
-          pageNo: slide.value
-        })
-
-        break
-      }
-
-      // 原页面
-      page = shortcutsData[node.pageNo]
-      seen = new Set()
-      shortcutsData[node.pageNo] = page.filter(item => {
-        const duplicate = seen.has(item.id)
-        seen.add(item.id)
-        return !duplicate
-      })
-
-      page = shortcutsData[node.pageNo]
-
-      for (let i = 0; i < page.length; i++) {
-        if (page[i].id !== node.id) {
-          continue
-        }
-
-        if(i === 0 && page.length > 1) {
-          page[i + 1].prevId = "0"
-
-          sqlList.push({
-            id: page[i + 1].id,
-            prevId: "0"
-          })
-        } else if (page.length > 1 && i < page.length - 1) {
-          page[i+1].prevId = page[i-1].id
-
-          sqlList.push({
-            id: page[i+1].id,
-            prevId: page[i-1].id
-          })
-        }
-
-        page.splice(i, 1)
-        break
-      }
-      // shortcutsData[node.pageNo] = shortcutsData[node.pageNo].filter(item => item.id !== node.id)
-    }
-  }
-
-  if (event.moved) {
-    // console.log('从页面移动:', event.moved.element)
-
-    let page
-    const node = JSON.parse(JSON.stringify(event.moved.element))
-
-    if (node.pageNo === slide.value) {  // 同页拖拽
-      page = shortcutsData[node.pageNo]
-      for (let i=0; i < page.length; i++) {
-        if (page[i].id === node.id) {
-          if (i === 0) {
-            page[i].prevId = "0"
-
-            sqlList.push({
-              id: page[i].id,
-              prevId: "0"
-            })
-          } else {
-            page[i].prevId = page[i-1].id
-
-            sqlList.push({
-              id: page[i].id,
-              prevId: page[i-1].id
-            })
-          }
-
-          if (i+1 < page.length) {
-            page[i+1].prevId = node.id
-
-            sqlList.push({
-              id: page[i+1].id,
-              prevId: node.id
-            })
-          }
-
-        } else if (node.prevId === page[i].id) {
-          if (i === 0) {
-            page[i].prevId = "0"
-
-            sqlList.push({
-              id: page[i].id,
-              prevId: "0"
-            })
-          } else {
-            page[i].prevId = page[i-1].id
-
-            sqlList.push({
-              id: page[i].id,
-              prevId: page[i-1].id
-            })
-          }
-        }
-      }
-    }
-
-  }
-
-  if (sqlList.length > 0) {
-    window.shortcuts.updatesShortcutsById(sqlList).then((result) => {
-      if (result.success) {
-        $q.notify({
-          type: 'positive',
-          position: clientConfig.quasar.notify.position,
-          message: t('index.updateSuccess')
-        })
-      } else {
-        $q.notify({
-          type: 'negative',
-          position: clientConfig.quasar.notify.position,
-          message: `${t('index.updateFail')}: ${result.error}`
-        })
-      }
-    })
-  }
-}
-
-const updatePageNo = (event, oldNode) => {
-  const sqlList = []
-
-  if (event.added) {
-    // console.log('添加到了新页面:', event.added.element)
-    const page = shortcutsData[oldNode.pageNo]
-
-    // 删除空白页
-    if (page.length === 0) {
-      const nextPage = shortcutsData[oldNode.pageNo + 1]
-
-      for (let i=oldNode.pageNo+1; i < shortcutsData.length; i++) {
-
-        for (const item of shortcutsData[i]) {
-          item.pageNo = item.pageNo - 1
-        }
-
-        sqlList.push({
-          oldPage: i,
-          newPage: i-1
-        })
-      }
-
-      window.shortcuts.updatesPageShortcutsByPage(sqlList).then((result) => {
-        if (result.success) {
-          $q.notify({
-            type: 'positive',
-            position: clientConfig.quasar.notify.position,
-            message: t('index.updateSuccess')
-          })
-        } else {
-          $q.notify({
-            type: 'negative',
-            position: clientConfig.quasar.notify.position,
-            message: `${t('index.updateFail')}: ${result.error}`
-          })
-        }
-      })
-
-      if (slide.value > oldNode.pageNo) {
-        slide.value = slide.value -1
-      }
-
-      shortcutsData.splice(oldNode.pageNo, 1)
     }
   }
 }
