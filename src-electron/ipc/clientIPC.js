@@ -24,6 +24,10 @@ export  const CmdRunners = new Map()
 
 export function registerClientIpcHandlers(win) {
 
+  ipcMain.on('toggleDevTools', async (event) => {
+    win?.webContents.toggleDevTools()
+  })
+
   ipcMain.handle('fetchData', async (event, url, options) => {
     try {
       const response = await axios({ url, ...options })

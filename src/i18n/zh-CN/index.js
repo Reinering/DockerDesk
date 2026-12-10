@@ -895,7 +895,10 @@ export default {
     actionFail: "操作失败",
 
     restoreMessage: "确认重置?",
-    setBackupMessage: "请先选择备份目录"
+    setBackupMessage: "请先选择备份目录",
+
+    devMode: "开发者模式",
+    devTools: "开发者工具",
   },
 
   store: {

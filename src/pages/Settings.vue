@@ -201,6 +201,29 @@
           </div>
 
         </q-expansion-item>
+
+        <q-expansion-item
+          v-if="userMode === 'professional'"
+          expand-separator
+          flat bordered
+          :label="t('setting.devMode')"
+          header-class="text-grey-6"
+          style="background-color: #f8f9fa; border-bottom: 1px solid #e9ecef; font-size: 16px; "
+        >
+          <div class="q-pa-md q-gutter-sm">
+            <q-item class="bg-grey-4">
+              <q-item-section>
+                <q-item-label caption>DevTools</q-item-label>
+                <q-item-label >{{t('setting.devTools')}}</q-item-label>
+              </q-item-section>
+              <q-item-section avatar>
+                <q-toggle color="green" v-model="isDev" @update:model-value="toggleDevTools"/>
+              </q-item-section>
+            </q-item>
+
+          </div>
+
+        </q-expansion-item>
       </div>
 
     </q-scroll-area>
@@ -283,6 +306,8 @@ const settings = reactive({
     folder: ''
   }
 })
+
+const isDev = ref(false)
 
 const onUserModeUpdate = () => {
   configStore.userMode = userMode.value
@@ -632,6 +657,10 @@ const onChangeHotkeyState = (item) => {
       })
     }
   })
+}
+
+const toggleDevTools = () => {
+  window.client.toggleDevTools()
 }
 
 

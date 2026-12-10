@@ -8,6 +8,9 @@ export const settings = {
       .where('field', '=', field)
       .select('*').then(
         rows => {
+          if (rows.length === 0) {
+            return { success: false, error: `${field} not found` }
+          }
           return { success: true, data: rows }
         }).catch(error => {
         return { success: false, error: error }

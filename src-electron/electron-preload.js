@@ -90,6 +90,10 @@ contextBridge.exposeInMainWorld('myWindowAPI', {
 
 contextBridge.exposeInMainWorld('client', {
 
+  toggleDevTools () {
+    ipcRenderer.send('toggleDevTools')
+  },
+
   openUrlOnBrowser(url) {
     return ipcRenderer.send('openUrlOnBrowser', url)
   },

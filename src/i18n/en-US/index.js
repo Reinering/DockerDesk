@@ -880,7 +880,10 @@ export default {
     actionFail: "操作失败",
 
     restoreMessage: "Confirm reset?",
-    setBackupMessage: "Please select the backup directory first"
+    setBackupMessage: "Please select the backup directory first",
+
+    devMode: "Developer Mode",
+    devTools: "DevTools",
   },
 
   store: {
